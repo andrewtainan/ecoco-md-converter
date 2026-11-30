@@ -69,6 +69,7 @@ h1{font-size:clamp(28px,7.5vw,38px);line-height:1.15;margin:0 0 6px;font-weight:
 .meta{font-size:14px;color:var(--sub);margin:0 0 18px}
 .save{display:inline-flex;align-items:center;gap:6px;margin:-8px auto 18px;padding:6px 14px;border-radius:999px;background:light-dark(#e9f7ef,#12301f);color:var(--ok);font-size:14px;font-weight:700}
 .save[hidden]{display:none}
+.save.neutral{background:var(--soft);color:var(--sub);font-weight:500}
 .save small{font-weight:400;color:var(--sub);font-size:12px}
 .sugg{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;text-align:start;background:var(--card);border:2px solid var(--or);border-radius:16px;padding:14px 16px;margin:0 0 16px}
 .sugg.lv1{border:1px solid var(--line)}
@@ -427,8 +428,8 @@ async function run(){
   const mdT=tk(result.text),pdfPages=rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+r.count,0);
   const fmt=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,'')+' 萬':n.toLocaleString();
   if(pdfPages&&!strong){const pdfT=pdfPages*1500+rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+tk(r.text),0);const saved=pdfT-tk(rs.filter(r=>r.K.k==='pdf').map(r=>r.text).join(''));
-    $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳 PDF 省約 ${fmt(saved)} tokens（${Math.round(saved/pdfT*100)}%）<small>估算</small>`;$('save').hidden=false}
-  else{$('save').innerHTML=`約 ${fmt(mdT)} tokens <small>估算</small>`;$('save').hidden=strong}
+    $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳 PDF 省約 ${fmt(saved)} tokens（${Math.round(saved/pdfT*100)}%）<small>估算</small>`;$('save').hidden=false;$('save').classList.remove('neutral')}
+  else{$('save').innerHTML=`內容約 ${fmt(mdT)} tokens <small>估算</small>`;$('save').hidden=strong;$('save').classList.add('neutral')}
   $('save').title='PDF 傳給 AI 時，每頁會同時用文字和圖片計算；轉成文字只算文字部分。數字為估算，實際依各 AI 而定。';
   renderDest(long);go('sDone',3);
 }
