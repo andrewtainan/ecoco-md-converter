@@ -397,13 +397,13 @@ async function run(){
   $('chkI').innerHTML=strong?'<path d="M12 7v6M12 17v.5"/>':'<path d="m5 12 5 5 9-10"/>';
   $('dhead').textContent=strong?'建議傳原檔':'好了！';
   if(top){$('sugg').className='sugg'+(strong?'':' lv1');$('sgT').textContent=(rs.length>1?`「${top.name}」`:'')+top.visual.why;$('sgH').textContent=top.visual.how}
-  renderDest(long);go('sDone',3);
+  result.strong=!!strong;renderDest(long);go('sDone',3);
 }
 function renderDest(long){
   const k=ls.get('dest');const p=$('prim');const usable=k&&(URLS[k]||(k==='file'&&!$('dl').hidden)||k==='copy');
   const pick=long&&!$('dl').hidden?'file':usable?k:null;
   document.querySelectorAll('.d').forEach(d=>d.hidden=d.dataset.k===pick||(d.id==='dl'&&!canFile()));
-  if(pick){p.hidden=false;p.dataset.k=pick;p.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>`+(URLS[pick]?`送到 ${NAMES[pick]}`:pick==='file'?$('dlT').textContent:'複製');
+  if(pick){p.hidden=false;p.dataset.k=pick;p.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>`+(URLS[pick]?(result&&result.strong?`打開 ${NAMES[pick]} 傳原檔`:`送到 ${NAMES[pick]}`):pick==='file'?$('dlT').textContent:'複製');
     if(URLS[pick]){p.href=URLS[pick];p.target='_blank'}else{p.removeAttribute('href');p.removeAttribute('target')}
     $('olabel').hidden=false}else{p.hidden=true;$('olabel').hidden=true}
 }
@@ -418,7 +418,7 @@ async function copy(msg){try{await navigator.clipboard.writeText(payload());toas
 function send(k){if(!result)return;ls.set('dest',k);
   if(URLS[k])copy(`已複製 ✓ 到 ${NAMES[k]} 貼上`);else if(k==='copy')copy('已複製 ✓');else if(k==='file')saveFile()}
 document.querySelectorAll('.d').forEach(d=>d.addEventListener('click',()=>send(d.dataset.k)));
-$('prim').addEventListener('click',()=>send($('prim').dataset.k));
+$('prim').addEventListener('click',()=>{const k=$('prim').dataset.k;if(result&&result.strong&&URLS[k]){toast(`在 ${NAMES[k]} 按「＋」選原檔`,3200);return}send(k)});
 
 const canShareFile=TOP&&!!navigator.canShare&&(()=>{try{return navigator.canShare({files:[new File(['x'],'a.md',{type:'text/markdown'})]})}catch(e){return false}})();
 const canFile=()=>!!downloads||TOP;
