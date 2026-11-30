@@ -74,6 +74,7 @@ h1{font-size:clamp(28px,7vw,40px);line-height:1.15;margin:0 0 8px;font-weight:70
 .d[hidden]{display:none}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .btn{min-height:48px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 16px "Noto Sans TC",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn[hidden]{display:none}
 .btn.p{background:var(--or);border-color:var(--or);color:#fff;font-weight:700}
 .btn:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 .sugg{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
@@ -119,18 +120,14 @@ textarea{width:100%;min-height:320px;margin-top:8px;resize:vertical;border:1px s
   </nav>
 
   <section class="scr setup" id="sSetup">
-    <h1>先把我放到主畫面</h1>
+    <h1 id="suT">先把我放到主畫面</h1>
     <p class="sub">只要做一次，之後點圖示就能用</p>
-    <ol>
-      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></div><div><b>用 Safari 打開</b><span>按下方橘色按鈕</span></div></li>
-      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 10H6v10h12V10h-2M12 3v12M8.5 6.5 12 3l3.5 3.5"/></svg></div><div><b>點「分享」</b><span>畫面最下方，方框加箭頭</span></div></li>
-      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></div><div><b>點「加入主畫面」</b><span>再按右上角「新增」</span></div></li>
-    </ol>
+    <ol id="suSteps"></ol>
     <div class="row">
-      <a class="btn p" id="toSafari" href="#">用 Safari 打開</a>
-      <button class="btn" id="setupSkip">已經在 Safari 了</button>
+      <a class="btn p" id="suGo" href="#">用 Safari 打開</a>
+      <button class="btn" id="setupSkip">先不用，直接開始</button>
     </div>
-    <p class="why">為什麼要這樣做？放到主畫面後才能從「檔案」選 PDF、把結果存回資料夾。在 LINE 或其他 App 裡開啟常常存不了檔。打不開 Safari 時，<a href="#" id="copyUrl">複製網址</a>貼到 Safari。</p>
+    <p class="why" id="suWhy"></p>
   </section>
 
   <section class="scr" id="sHome">
@@ -141,7 +138,8 @@ textarea{width:100%;min-height:320px;margin-top:8px;resize:vertical;border:1px s
       選檔案
     </button>
     <div class="chips"><span>PDF</span><span>Word</span><span>PowerPoint</span><span>Excel／CSV</span><span>網頁</span></div>
-    <p class="hint">iPhone 會打開「檔案」，可以切到 iCloud 或雲端硬碟<br>電腦可以直接把檔案拖進來<br>照片、掃描檔請直接傳給 AI，不用轉</p>
+    <p class="hint"><span id="pickHint">也可以直接把檔案拖進來</span><br>照片、掃描檔請直接傳給 AI，不用轉</p>
+    <button class="btn" id="installBtn" hidden style="margin-top:14px">安裝成電腦 App</button>
     <input type="file" id="pick" accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.xls,.csv,.html,.htm,application/pdf" multiple hidden>
   </section>
 
@@ -330,7 +328,7 @@ async function convPdf(f,o,onp){if(typeof pdfjsLib==='undefined')throw new Error
 const CONV={pdf:convPdf,docx:convDocx,pptx:convPptx,xlsx:convXlsx,html:convHtml};
 
 const $=id=>document.getElementById(id);
-const PAGE_URL=(()=>{try{if(window.top===window&&/^https:/.test(location.href))return location.href.split('#')[0]}catch(e){}return 'https://claude.ai/artifact/SED2vRMRcbLyQoLXW44RVn'})();
+const PAGE_URL=(()=>{try{if(window.top===window&&/^https:/.test(location.href))return location.href.split('#')[0]}catch(e){}return 'https://andrewtainan.github.io/ecoco-md-converter/'})();
 const NAMES={claude:'Claude',chatgpt:'ChatGPT',gemini:'Gemini'};
 const ls={get(k){try{return localStorage.getItem('p2m_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('p2m_'+k,v)}catch(e){}}};
 let downloads=null,result=null;
@@ -407,12 +405,36 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.rem
 document.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer&&e.dataTransfer.files.length)handle(e.dataTransfer.files)});
 document.addEventListener('paste',e=>{const f=e.clipboardData&&e.clipboardData.files;if(f&&f.length){e.preventDefault();handle(f)}});
 
-const ua=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+const ua=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(ua);
+const inLine=/\bLine\//i.test(ua),inApp=inLine||/FBAN|FBAV|Instagram|MicroMessenger|KAKAOTALK/i.test(ua);
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-$('toSafari').href='x-safari-'+PAGE_URL;
-$('copyUrl').addEventListener('click',e=>{e.preventDefault();navigator.clipboard.writeText(PAGE_URL).then(()=>toast('網址已複製，貼到 Safari 打開'),()=>toast(PAGE_URL,6000))});
+if(inLine&&TOP&&!/openExternalBrowser/.test(location.search)){location.replace(PAGE_URL+(PAGE_URL.includes('?')?'&':'?')+'openExternalBrowser=1')}
+const IC={browser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 10H6v10h12V10h-2M12 3v12M8.5 6.5 12 3l3.5 3.5"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+  tap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 20h14"/></svg>'};
+let deferred=null;
+function setupView(){
+  const st=(i,b,s)=>`<li><div class="ico">${IC[i]}</div><div><b>${b}</b><span>${s}</span></div></li>`;
+  if(isIOS){$('suSteps').innerHTML=st('browser','用 Safari 打開','按下方橘色按鈕')+st('share','點「分享」','畫面最下方，方框加箭頭')+st('plus','點「加入主畫面」','再按右上角「新增」');
+    $('suGo').textContent='用 Safari 打開';$('suGo').href='x-safari-'+PAGE_URL;$('suGo').hidden=false;
+    $('suWhy').innerHTML='為什麼？iPhone 只有 Safari 能把網頁放到主畫面。放好後才能從「檔案」選檔、轉完直接分享給 AI App。打不開 Safari 時，<a href="#" id="copyUrl">複製網址</a>貼到 Safari。'}
+  else{if(deferred){$('suSteps').innerHTML=st('tap','按「一鍵加到主畫面」','跳出視窗後按「安裝」')+st('plus','之後從主畫面打開','圖示是 ECOCO 標誌');$('suGo').textContent='一鍵加到主畫面';$('suGo').href='#'}
+    else if(inApp){$('suSteps').innerHTML=st('browser','用 Chrome 打開','按下方橘色按鈕')+st('menu','點右上角「⋮」','三個點的選單')+st('plus','點「加到主畫面」','有些手機寫「安裝應用程式」');
+      $('suGo').textContent='用 Chrome 打開';$('suGo').href='intent://'+PAGE_URL.replace(/^https:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end'}
+    else{$('suSteps').innerHTML=st('menu','點右上角「⋮」','瀏覽器三個點的選單')+st('plus','點「加到主畫面」','有些手機寫「安裝應用程式」')+st('tap','之後從主畫面打開','圖示是 ECOCO 標誌');$('suGo').hidden=true}
+    $('suWhy').innerHTML='為什麼？放到主畫面後就像一個 App，點圖示直接進來，轉完能直接分享給 AI App。打不開時，<a href="#" id="copyUrl">複製網址</a>貼到 Chrome。'}
+  $('copyUrl').addEventListener('click',e=>{e.preventDefault();navigator.clipboard.writeText(PAGE_URL).then(()=>toast('網址已複製'),()=>toast(PAGE_URL,6000))});
+}
+$('suGo').addEventListener('click',async e=>{if(!isIOS&&deferred){e.preventDefault();deferred.prompt();const c=await deferred.userChoice.catch(()=>null);deferred=null;if(c&&c.outcome==='accepted'){ls.set('setup','1');toast('裝好了 ✓ 之後從主畫面打開');go('sHome',1)}}});
 $('setupSkip').addEventListener('click',()=>{ls.set('setup','1');go('sHome',1)});
-if(isIOS&&!standalone&&ls.get('setup')!=='1')go('sSetup',0);else go('sHome',1);
+$('pickHint').textContent=isIOS?'會打開「檔案」，可以切到 iCloud 或雲端硬碟':isAndroid?'會打開檔案選擇器，可以選雲端硬碟或下載項目':`也可以直接把檔案拖進來，或按 ${/Mac/.test(ua)?'⌘':'Ctrl'}+V 貼上`;
+const mobile=isIOS||isAndroid;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(mobile){if($('sSetup').classList.contains('on'))setupView()}else if(!standalone)$('installBtn').hidden=false});
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;ls.set('setup','1')});
+$('installBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('installBtn').hidden=true});
+if(mobile&&!standalone&&ls.get('setup')!=='1'){setupView();go('sSetup',0)}else go('sHome',1);
 
 if(window.claude&&claude.use){claude.use('downloads').then(x=>{downloads=x;if(x){$('dl').hidden=false;$('dlT').textContent='存到資料夾';$('dlS').textContent='自己選 iCloud 或雲端'}}).catch(()=>{})}
 }
