@@ -67,6 +67,9 @@ h1{font-size:clamp(28px,7.5vw,38px);line-height:1.15;margin:0 0 6px;font-weight:
 @keyframes pop{from{transform:scale(.4)}}
 .check svg{width:40px;height:40px}
 .meta{font-size:14px;color:var(--sub);margin:0 0 18px}
+.save{display:inline-flex;align-items:center;gap:6px;margin:-8px auto 18px;padding:6px 14px;border-radius:999px;background:light-dark(#e9f7ef,#12301f);color:var(--ok);font-size:14px;font-weight:700}
+.save[hidden]{display:none}
+.save small{font-weight:400;color:var(--sub);font-size:12px}
 .sugg{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;text-align:start;background:var(--card);border:2px solid var(--or);border-radius:16px;padding:14px 16px;margin:0 0 16px}
 .sugg.lv1{border:1px solid var(--line)}
 .sugg[hidden],.warn:empty{display:none}
@@ -178,6 +181,7 @@ body.setup .gear{visibility:hidden}
     <div class="check" id="chk"><svg id="chkI" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
     <h1 id="dhead">好了！</h1>
     <p class="meta" id="dmeta"></p>
+    <p class="save" id="save" hidden></p>
     <div class="sugg" id="sugg" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><div><b id="sgT"></b><p id="sgH"></p></div></div>
     <p class="warn" id="dwarn"></p>
     <a class="primary" id="prim" href="#" target="_blank" rel="noopener" hidden></a>
@@ -418,7 +422,15 @@ async function run(){
   $('chkI').innerHTML=strong?'<path d="M12 7v6M12 17v.5"/>':'<path d="m5 12 5 5 9-10"/>';
   $('dhead').textContent=strong?'建議傳原檔':'好了！';
   if(top){$('sugg').className='sugg'+(strong?'':' lv1');$('sgT').textContent=(rs.length>1?`「${top.name}」`:'')+top.visual.why;$('sgH').textContent=top.visual.how}
-  result.strong=!!strong;renderDest(long);go('sDone',3);
+  result.strong=!!strong;
+  const tk=s=>{const c=(s.match(/[\u3000-\u9fff\uff00-\uffef]/g)||[]).length;return Math.round(c*1.1+(s.length-c)/3.5)};
+  const mdT=tk(result.text),pdfPages=rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+r.count,0);
+  const fmt=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,'')+' 萬':n.toLocaleString();
+  if(pdfPages&&!strong){const pdfT=pdfPages*1500+rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+tk(r.text),0);const saved=pdfT-tk(rs.filter(r=>r.K.k==='pdf').map(r=>r.text).join(''));
+    $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳 PDF 省約 ${fmt(saved)} tokens（${Math.round(saved/pdfT*100)}%）<small>估算</small>`;$('save').hidden=false}
+  else{$('save').innerHTML=`約 ${fmt(mdT)} tokens <small>估算</small>`;$('save').hidden=strong}
+  $('save').title='PDF 傳給 AI 時，每頁會同時用文字和圖片計算；轉成文字只算文字部分。數字為估算，實際依各 AI 而定。';
+  renderDest(long);go('sDone',3);
 }
 function renderDest(long){
   const k=ls.get('dest');const p=$('prim');const usable=k&&(URLS[k]||(k==='file'&&!$('dl').hidden)||k==='copy');
