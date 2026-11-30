@@ -330,7 +330,7 @@ function decodeText(buf){const b=new Uint8Array(buf);
   if(b[0]===0xFF&&b[1]===0xFE)return{t:new TextDecoder('utf-16le').decode(b.subarray(2)),enc:'UTF-16'};
   if(b[0]===0xFE&&b[1]===0xFF)return{t:new TextDecoder('utf-16be').decode(b.subarray(2)),enc:'UTF-16'};
   try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(b),enc:'UTF-8'}}catch(e){}
-  const bad=s=>(s.match(/�/g)||[]).length;let best=null;
+  const bad=s=>(s.match(/\uFFFD/g)||[]).length;let best=null;
   for(const enc of ['big5','gb18030','shift_jis']){try{const t=new TextDecoder(enc).decode(b);const n=bad(t);if(!best||n<best.n)best={t,enc,n}}catch(e){}}
   return best?{t:best.t,enc:best.enc==='big5'?'Big5（繁體中文 Excel 預設）':best.enc,n:best.n}:{t:new TextDecoder('utf-8').decode(b),enc:'未知',n:1}}
 async function convXlsx(f,o,onp){await lib('xlsx');const w=[];let wb;
