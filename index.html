@@ -363,9 +363,10 @@ async function convXlsx(f,o,onp){await lib('xlsx');const w=[];let wb;
   let visual=null;if(big)visual={lv:2,fmt:true,why:'資料超過 1,000 列，轉成文字表格很長，AI 也不容易精準計算。',how:'直接把原本的 Excel 或 CSV 傳給 AI，請它用程式分析，數字會比較準。'};
   if(wb.SheetNames.some(n=>Object.values(wb.Sheets[n]).some(c=>c&&c.f)))w.push('公式只轉出計算結果，看不到公式本身。');
   return{text:fm(f.name,out.length,'個工作表')+cleanMd(out.join('\n')),count:out.length,empty:0,visual,warns:w}}
-async function convHtml(f,o,onp){const d=new DOMParser().parseFromString(await f.text(),'text/html');onp(.5);const t=await td();
+const tk=s=>{const c=(s.match(/[\u3000-\u9fff\uff00-\uffef]/g)||[]).length;return Math.round(c*1.1+(s.length-c)/3.5)};
+async function convHtml(f,o,onp){const raw=await f.text();const d=new DOMParser().parseFromString(raw,'text/html');onp(.5);const t=await td();
   const title=(d.querySelector('title')||{}).textContent||'';const main=d.querySelector('main,article')||d.body;
-  return{text:fm(f.name,1,'頁')+(title?`# ${title.trim()}\n\n`:'')+cleanMd(t.turndown(prepTables(main.innerHTML))),count:1,empty:0,warns:[]}}
+  const text=fm(f.name,1,'頁')+(title?`# ${title.trim()}\n\n`:'')+cleanMd(t.turndown(prepTables(main.innerHTML)));return{text,count:1,empty:0,warns:[],origT:tk(raw)}}
 async function convPdf(f,o,onp){await pdfReady();const pages=await extract(await f.arrayBuffer(),onp);const r=build(pages,f.name,o);
   const n=pages.length,chars=pages.reduce((s,p)=>s+p.items.reduce((t,i)=>t+i.s.trim().length,0),0),avg=chars/n;
   const imgP=pages.filter(p=>p.img>0).length/n,land=pages.filter(p=>p.W>p.H*1.1).length/n>=.6;let visual=null;
@@ -373,7 +374,7 @@ async function convPdf(f,o,onp){await pdfReady();const pages=await extract(await
   else if(avg<150&&(imgP>=.5||land))visual={lv:2,why:`這份${land?'像簡報或設計稿':'圖多字少'}，平均每頁只有約 ${Math.round(avg)} 字，重點在圖表和版面。`,how:'直接把 PDF 傳給 AI，它才看得到圖表；轉出的文字只適合拿來搜尋或引用。'};
   else if(imgP>=.5||(land&&avg<400))visual={lv:1,why:`有 ${Math.round(imgP*100)}% 的頁面有圖片或圖表，轉成文字會看不到。`,how:'問到圖表內容時，記得把原本的 PDF 也一起傳給 AI。'};
   else if(r.empty)visual={lv:1,why:`有 ${r.empty} 頁是圖片，沒抓到文字。`,how:'那幾頁的內容要問 AI 時，另外傳原檔。'};
-  return{text:r.text,count:r.pages,empty:r.empty,visual,warns:r.warns.filter(x=>!x.startsWith('第'))}}
+  return{text:r.text,count:r.pages,empty:r.empty,visual,origT:n*1500+tk(r.text),warns:r.warns.filter(x=>!x.startsWith('第'))}}
 const CONV={pdf:convPdf,docx:convDocx,pptx:convPptx,xlsx:convXlsx,html:convHtml};
 
 const $=id=>document.getElementById(id);
@@ -424,13 +425,12 @@ async function run(){
   $('dhead').textContent=strong?'建議傳原檔':'好了！';
   if(top){$('sugg').className='sugg'+(strong?'':' lv1');$('sgT').textContent=(rs.length>1?`「${top.name}」`:'')+top.visual.why;$('sgH').textContent=top.visual.how}
   result.strong=!!strong;
-  const tk=s=>{const c=(s.match(/[\u3000-\u9fff\uff00-\uffef]/g)||[]).length;return Math.round(c*1.1+(s.length-c)/3.5)};
-  const mdT=tk(result.text),pdfPages=rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+r.count,0);
-  const fmt=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,'')+' 萬':n.toLocaleString();
-  if(pdfPages&&!strong){const pdfT=pdfPages*1500+rs.filter(r=>r.K.k==='pdf').reduce((n,r)=>n+tk(r.text),0);const saved=pdfT-tk(rs.filter(r=>r.K.k==='pdf').map(r=>r.text).join(''));
-    $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳 PDF 省約 ${fmt(saved)} tokens（${Math.round(saved/pdfT*100)}%）<small>估算</small>`;$('save').hidden=false;$('save').classList.remove('neutral')}
+  const mdT=tk(result.text);const fmt=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,'')+' 萬':n.toLocaleString();
+  const sv=rs.filter(r=>r.origT);const origT=sv.reduce((n,r)=>n+r.origT,0),newT=sv.reduce((n,r)=>n+tk(r.text),0),saved=origT-newT;
+  if(sv.length&&!strong&&saved>0){const lab=sv.every(r=>r.K.k==='pdf')?'PDF':sv.every(r=>r.K.k==='html')?'網頁原檔':'原檔';
+    $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳${lab==='PDF'?' PDF ':lab}省約 ${fmt(saved)} tokens（${Math.round(saved/origT*100)}%）<small>估算</small>`;$('save').hidden=false;$('save').classList.remove('neutral')}
   else{$('save').innerHTML=`內容約 ${fmt(mdT)} tokens <small>估算</small>`;$('save').hidden=strong;$('save').classList.add('neutral')}
-  $('save').title='PDF 傳給 AI 時，每頁會同時用文字和圖片計算；轉成文字只算文字部分。數字為估算，實際依各 AI 而定。';
+  $('save').title='PDF：每頁會同時用文字和圖片計算，轉成文字只算文字。網頁：原始碼含樣式與程式碼，轉成文字只留內容。數字為估算，實際依各 AI 而定。';
   renderDest(long);go('sDone',3);
 }
 function renderDest(long){
