@@ -79,9 +79,15 @@ h1{font-size:clamp(28px,7.5vw,38px);line-height:1.15;margin:0 0 6px;font-weight:
 .primary:active{transform:scale(.98)}
 .primary:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .primary svg{width:22px;height:22px}
-.olabel{font-size:13px;color:var(--sub);margin:4px 0 8px}
+.olabel{font-size:13px;color:var(--sub);margin:6px 0 10px}
+.tools[hidden]{display:none}
 .olabel[hidden]{display:none}
-.dest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dest{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:10px}
+.dest:empty,.dest.none{display:none}
+.tools{display:grid;grid-template-columns:repeat(var(--m,2),minmax(0,1fr));gap:10px;margin-top:10px}
+.d.t{flex-direction:row;min-height:52px;gap:8px;font-size:15px;border-radius:14px}
+.d.t svg{width:20px;height:20px}
+@media(min-width:700px){.wrap{max-width:600px}.d{min-height:96px;font-size:16px}.d.t{min-height:56px}}
 .d{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:86px;padding:10px 6px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none;font:500 15px "Noto Sans TC",sans-serif;cursor:pointer}
 .d:active{transform:scale(.96)}
 .d:hover{border-color:var(--sub)}
@@ -180,8 +186,10 @@ body.setup .gear{visibility:hidden}
       <a class="d" data-k="claude" href="https://claude.ai/new" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Claude</a>
       <a class="d" data-k="chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>ChatGPT</a>
       <a class="d" data-k="gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Gemini</a>
-      <button class="d" data-k="file" id="dl" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="dlI"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="dlT">存檔</span></button>
-      <button class="d" data-k="copy" id="copyD"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>複製</button>
+    </div>
+    <div class="tools" id="tools">
+      <button class="d t" data-k="file" id="dl" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="dlI"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="dlT">存檔</span></button>
+      <button class="d t" data-k="copy" id="copyD"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>複製</button>
     </div>
     <div class="links"><button class="lk" id="again"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>再轉一份</button><button class="lk" id="view">看內容</button></div>
     <textarea id="md" spellcheck="false" aria-label="轉換結果，可修改" hidden></textarea>
@@ -416,6 +424,8 @@ function renderDest(long){
   const k=ls.get('dest');const p=$('prim');const usable=k&&(URLS[k]||(k==='file'&&!$('dl').hidden)||k==='copy');
   const pick=long&&!$('dl').hidden?'file':usable?k:null;
   document.querySelectorAll('.d').forEach(d=>d.hidden=d.dataset.k===pick||(d.id==='dl'&&!canFile()));
+  const na=[...document.querySelectorAll('#dest .d')].filter(d=>!d.hidden).length,nt=[...document.querySelectorAll('#tools .d')].filter(d=>!d.hidden).length;
+  $('dest').style.setProperty('--n',na);$('dest').classList.toggle('none',!na);$('tools').style.setProperty('--m',Math.max(nt,1));$('tools').hidden=!nt;
   if(pick){p.hidden=false;p.dataset.k=pick;p.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>`+(URLS[pick]?(result&&result.strong?`打開 ${NAMES[pick]} 傳原檔`:`送到 ${NAMES[pick]}`):pick==='file'?$('dlT').textContent:'複製');
     if(URLS[pick]){p.href=URLS[pick];p.target='_blank'}else{p.removeAttribute('href');p.removeAttribute('target')}
     $('olabel').hidden=false}else{p.hidden=true;$('olabel').hidden=true}
