@@ -337,7 +337,7 @@ async function convPptx(f,o,onp){await lib('jszip');const z=await JSZip.loadAsyn
   if(avg<120&&(vis>=.8||empty/n>=.3))visual={lv:2,why:`這份簡報以圖為主：${pics} 張圖片、${charts} 個圖表，平均每張只有約 ${Math.round(avg)} 字。`,how:'先把簡報存成 PDF 再傳給 AI，它才看得到圖表和版面。'};
   else if(charts||vis>=.5||empty)visual={lv:1,why:`裡面有${charts?` ${charts} 個圖表`:''}${pics?` ${pics} 張圖片`:''}${empty?`，${empty} 張投影片沒有文字`:''}，轉成文字會看不到。`,how:'要 AI 解讀圖表時，把簡報存成 PDF 一起傳。'};
   const w=[];if(tables)w.push('裡面有表格，重要數字請再看一眼。');
-  return{text:fm(f.name,slides.length,'張')+cleanMd(out.join('\n')),count:slides.length,empty,visual,warns:w}}
+  const text=fm(f.name,slides.length,'張')+cleanMd(out.join('\n'));return{text,count:slides.length,empty,visual,warns:w,origT:slides.length*1500+tk(text)}}
 function decodeText(buf){const b=new Uint8Array(buf);
   if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return{t:new TextDecoder('utf-8').decode(b.subarray(3)),enc:'UTF-8'};
   if(b[0]===0xFF&&b[1]===0xFE)return{t:new TextDecoder('utf-16le').decode(b.subarray(2)),enc:'UTF-16'};
@@ -427,10 +427,10 @@ async function run(){
   result.strong=!!strong;
   const mdT=tk(result.text);const fmt=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,'')+' 萬':n.toLocaleString();
   const sv=rs.filter(r=>r.origT);const origT=sv.reduce((n,r)=>n+r.origT,0),newT=sv.reduce((n,r)=>n+tk(r.text),0),saved=origT-newT;
-  if(sv.length&&!strong&&saved>0){const lab=sv.every(r=>r.K.k==='pdf')?'PDF':sv.every(r=>r.K.k==='html')?'網頁原檔':'原檔';
+  if(sv.length&&!strong&&saved>0){const lab=sv.every(r=>r.K.k==='pdf')?'PDF':sv.every(r=>r.K.k==='html')?'網頁原檔':sv.every(r=>r.K.k==='pptx')?'簡報原檔':'原檔';
     $('save').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 8 6 6 6-6"/></svg>比直接傳${lab==='PDF'?' PDF ':lab}省約 ${fmt(saved)} tokens（${Math.round(saved/origT*100)}%）<small>估算</small>`;$('save').hidden=false;$('save').classList.remove('neutral')}
   else{$('save').innerHTML=`內容約 ${fmt(mdT)} tokens <small>估算</small>`;$('save').hidden=strong;$('save').classList.add('neutral')}
-  $('save').title='PDF：每頁會同時用文字和圖片計算，轉成文字只算文字。網頁：原始碼含樣式與程式碼，轉成文字只留內容。數字為估算，實際依各 AI 而定。';
+  $('save').title='PDF：每頁會同時用文字和圖片計算，轉成文字只算文字。網頁：原始碼含樣式與程式碼，轉成文字只留內容。簡報：多數 AI 會把每張投影片當圖片加文字讀取，估算方式同 PDF。數字為估算，實際依各 AI 而定。';
   renderDest(long);go('sDone',3);
 }
 function renderDest(long){
