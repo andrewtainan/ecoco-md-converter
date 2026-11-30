@@ -325,7 +325,19 @@ async function convPptx(f,o,onp){await lib('jszip');const z=await JSZip.loadAsyn
   else if(charts||vis>=.5||empty)visual={lv:1,why:`裡面有${charts?` ${charts} 個圖表`:''}${pics?` ${pics} 張圖片`:''}${empty?`，${empty} 張投影片沒有文字`:''}，轉成文字會看不到。`,how:'要 AI 解讀圖表時，把簡報存成 PDF 一起傳。'};
   const w=[];if(tables)w.push('裡面有表格，重要數字請再看一眼。');
   return{text:fm(f.name,slides.length,'張')+cleanMd(out.join('\n')),count:slides.length,empty,visual,warns:w}}
-async function convXlsx(f,o,onp){await lib('xlsx');const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const out=[],w=[];let big=0;
+function decodeText(buf){const b=new Uint8Array(buf);
+  if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return{t:new TextDecoder('utf-8').decode(b.subarray(3)),enc:'UTF-8'};
+  if(b[0]===0xFF&&b[1]===0xFE)return{t:new TextDecoder('utf-16le').decode(b.subarray(2)),enc:'UTF-16'};
+  if(b[0]===0xFE&&b[1]===0xFF)return{t:new TextDecoder('utf-16be').decode(b.subarray(2)),enc:'UTF-16'};
+  try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(b),enc:'UTF-8'}}catch(e){}
+  const bad=s=>(s.match(/�/g)||[]).length;let best=null;
+  for(const enc of ['big5','gb18030','shift_jis']){try{const t=new TextDecoder(enc).decode(b);const n=bad(t);if(!best||n<best.n)best={t,enc,n}}catch(e){}}
+  return best?{t:best.t,enc:best.enc==='big5'?'Big5（繁體中文 Excel 預設）':best.enc,n:best.n}:{t:new TextDecoder('utf-8').decode(b),enc:'未知',n:1}}
+async function convXlsx(f,o,onp){await lib('xlsx');const w=[];let wb;
+  if(/\.csv$/i.test(f.name)){const d=decodeText(await f.arrayBuffer());wb=XLSX.read(d.t,{type:'string',raw:true});
+    if(d.n)w.push('這份 CSV 有部分文字無法辨識，可能是亂碼；請改用 Excel 另存成 .xlsx 或「CSV UTF-8」再轉。')}
+  else wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  const out=[];let big=0;
   wb.SheetNames.forEach((n,i)=>{let rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,blankrows:false});
     rows=rows.filter(r=>r.some(c=>String(c).trim()!==''));
     if(!rows.length){onp((i+1)/wb.SheetNames.length);return}
@@ -390,6 +402,7 @@ async function run(){
   $('md').value=result.text;$('md').hidden=true;$('view').textContent='看內容';
   $('dmeta').textContent=(rs.length>1?`${rs.length} 份`:`${rs[0].K.label} · ${units} ${rs[0].K.unit}`)+` · ${result.text.length.toLocaleString()} 字`;
   const w=new Set();rs.forEach(r=>r.warns.forEach(x=>w.add(x.replace(/^偵測到.*$/,'裡面有表格，重要數字請再看一眼。'))));
+  if((result.text.match(/\uFFFD/g)||[]).length>3)w.add('有部分文字變成亂碼，請檢查內容；必要時改傳原檔。');
   const long=result.text.length>80000;if(long)w.add('內容很長，建議用「存檔」再上傳給 AI。');
   const vs=rs.filter(r=>r.visual).sort((a,b)=>b.visual.lv-a.visual.lv);const top=vs[0];const strong=top&&top.visual.lv===2;
   $('dwarn').textContent=[...w].join(' ');
